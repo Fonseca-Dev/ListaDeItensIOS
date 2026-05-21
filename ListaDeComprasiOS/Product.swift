@@ -6,10 +6,24 @@
 //
 
 import Foundation
+import SwiftData
 
-
-struct Product: Identifiable {
-    let id: UUID = UUID()
-    let name: String
+@Model
+class Product: Identifiable {
+    var id: UUID = UUID()
+    var name: String
     var completed: Bool
+    
+    init(name: String, completed: Bool = false) {
+        self.name = name
+        self.completed = completed
+    }
+}
+
+// Serve para adicionar funcoes a uma classe existente
+// Ordenar valores atraves de uma propriedade
+extension Product{
+    static var nameSort: [SortDescriptor<Product>] {
+        [SortDescriptor(\.name, order: .forward)]
+    }
 }

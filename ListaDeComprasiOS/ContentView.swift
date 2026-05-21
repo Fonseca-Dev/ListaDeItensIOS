@@ -6,13 +6,13 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct ContentView: View {
     
-    @State private var items = [
-        Product(name: "Leite", completed: false),
-        Product(name: "Pao", completed: true),
-    ]
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: Product.nameSort) private var items : [Product]
+    @State private var showDuplicateAlert: Bool = false
     
     @State private var newItem: String = ""
     
@@ -61,26 +61,61 @@ struct ContentView: View {
                     deleteItems(offsets: index)
                 }
             }
+        }.alert("Item Duplicado", isPresented: $showDuplicateAlert){
+            Button("Ok", role: .cancel) {
+            
+            }
+    
+        } message: {
+            Text("Já existe um item com esse nome na lista.")
         }
     }
     
     private func addItem() {
         let itemNameTrimmed = newItem.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !itemNameTrimmed.isEmpty else { return }
-        items.append(Product(name: itemNameTrimmed, completed: false))
+        let exists = items.contains{$0.name == itemNameTrimmed}
+        if exists {
+            showDuplicateAlert.toggle()
+            return
+        }
+        modelContext.insert(Product(name: itemNameTrimmed))
+        do {
+            try modelContext.save()
+            newItem = ""
+        } catch {
+            modelContext.rollback()
+            print("Não foi possível adicionar o item. \(error)")
+        }
+        //        items.append(Product(name: itemNameTrimmed, completed: false))
     }
     
     private func toggle(_ item: Product) {
         if let index = items.firstIndex(where: { $0.id == item.id }) {
             items[index].completed.toggle()
+            do {
+                try modelContext.save()
+            } catch {
+                modelContext.rollback()
+                print("Não foi possível atualizar o item. \(error)")
+            }
         }
     }
     
     private func deleteItems(offsets: IndexSet) {
-        items.remove(atOffsets: offsets)
+        for index in offsets{
+            modelContext.delete(items[index])
+        }
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            print("Não foi possível deletar o item. \(error)")
+        }
     }
 }
 
 #Preview {
     ContentView()
+        .modelContainer(for: Product.self, inMemory: true)
 }
